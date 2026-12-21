@@ -16,23 +16,23 @@ import java.util.List;
 public interface RiderRepository extends JpaRepository<Rider, Long> {
 
     @Query("""
-        select new com.example.rider_service.entity.RiderLoad(
-            r,
-            (select count(a) from Assignment a
-              where a.rider = r
-                and a.status = com.example.rider_service.entity.AssignmentStatus.ACTIVE))
-        from Rider r
-        where r.status = com.example.rider_service.entity.Status.ACTIVE
-          and r.zone = :zone
-          and r.vehicleType in :vehicleTypes
-          and exists (select 1 from RiderAvailability ra
-                       where ra.rider = r
-                         and ra.date = :date
-                         and ra.slot = :slot)
-          and (select count(a2) from Assignment a2
-                where a2.rider = r
-                  and a2.status = com.example.rider_service.entity.AssignmentStatus.ACTIVE)
-              < r.maxActiveOrders
+    select new com.example.rider_service.entity.RiderLoad(
+        r,
+        (select count(a) from Assignment a
+          where a.rider = r
+            and a.status = com.example.rider_service.entity.AssignmentStatus.ACTIVE))
+    from Rider r
+    where r.status = com.example.rider_service.entity.Status.ACTIVE
+      and r.zone = :zone
+      and r.vehicleType in :vehicleTypes
+      and exists (select 1 from RiderAvailability ra
+                   where ra.rider = r
+                     and ra.date = :date
+                     and ra.slot = :slot)
+      and (select count(a2) from Assignment a2
+            where a2.rider = r
+              and a2.status = com.example.rider_service.entity.AssignmentStatus.ACTIVE)
+          < r.maxActiveOrders
         """)
     List<RiderLoad> findQualifying(@Param("zone") String zone,
                                    @Param("date") LocalDate date,
