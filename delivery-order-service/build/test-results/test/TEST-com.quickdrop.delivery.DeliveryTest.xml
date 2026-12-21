@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.quickdrop.delivery.DeliveryTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-21T06:50:51.772Z" hostname="IB-SEZ-LAP-1459" time="5.972">
+  <properties/>
+  <testcase name="happyPath()" classname="com.quickdrop.delivery.DeliveryTest" time="0.115"/>
+  <testcase name="firstFailureRequeuesForNextDay()" classname="com.quickdrop.delivery.DeliveryTest" time="0.002"/>
+  <testcase name="sameKeySendsNothingNew()" classname="com.quickdrop.delivery.DeliveryTest" time="0.09"/>
+  <testcase name="duplicateMessageIgnored()" classname="com.quickdrop.delivery.DeliveryTest" time="0.035"/>
+  <testcase name="wrongOtpChangesNothing()" classname="com.quickdrop.delivery.DeliveryTest" time="0.006"/>
+  <testcase name="secondFailureIsFinal()" classname="com.quickdrop.delivery.DeliveryTest" time="0.001"/>
+  <testcase name="createSavesAndPublishesAssignmentRequest()" classname="com.quickdrop.delivery.DeliveryTest" time="0.496"/>
+  <testcase name="assignedResultStoresRider()" classname="com.quickdrop.delivery.DeliveryTest" time="0.005"/>
+  <testcase name="cannotCancelOnceOut()" classname="com.quickdrop.delivery.DeliveryTest" time="0.003"/>
+  <testcase name="nothingAfterFinalStatus()" classname="com.quickdrop.delivery.DeliveryTest" time="0.003"/>
+  <testcase name="noRiderStaysCreated()" classname="com.quickdrop.delivery.DeliveryTest" time="0.004"/>
+  <testcase name="unknownOrderResultIsRecordedAndIgnored()" classname="com.quickdrop.delivery.DeliveryTest" time="0.007"/>
+  <system-out><![CDATA[12:20:57.155 [Test worker] WARN com.quickdrop.delivery.service.ResultHandler -- message.duplicate messageId=m1
+12:20:57.263 [Test worker] INFO com.quickdrop.delivery.service.OrderService -- order.created orderNo=DL-0001 phone=******0002
+12:20:57.416 [Test worker] INFO com.quickdrop.delivery.messaging.Publisher -- assignment.requested orderNo=DL-0001
+12:20:57.702 [Test worker] INFO com.quickdrop.delivery.service.ResultHandler -- assignment.made orderNo=DL-0001 riderId=7
+12:20:57.732 [Test worker] WARN com.quickdrop.delivery.service.ResultHandler -- assignment.no_rider orderNo=DL-0001
+12:20:57.740 [Test worker] WARN com.quickdrop.delivery.service.ResultHandler -- assignment.ignored orderNo=DL-0001
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
