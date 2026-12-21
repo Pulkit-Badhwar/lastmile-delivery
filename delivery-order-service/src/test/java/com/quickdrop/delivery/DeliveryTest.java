@@ -36,7 +36,8 @@ class DeliveryTest {
     private final ProcessedMessageRepository processed = mock(ProcessedMessageRepository.class);
     private final JmsTemplate jms = mock(JmsTemplate.class);
     private final Publisher publisher = new Publisher(jms, new ObjectMapper().registerModule(new JavaTimeModule()));
-    private final OrderService service = new OrderService(orders, mock(ProofRepository.class), publisher);
+    private final ProofRepository proofs = mock(ProofRepository.class);
+    private final OrderService service = new OrderService(orders, proofs, publisher);
     private final ResultHandler handler = new ResultHandler(orders, processed);
 
     private DeliveryOrder order() {
@@ -158,5 +159,94 @@ class DeliveryTest {
         service.create(null, "k");
         verifyNoInteractions(jms);
         verify(orders, never()).save(any());
+    }
+
+    @Test void cancelFromAssignedIsAllowedAndClosesAssignment() {
+        var o = order();
+        o.assign(7L, "Ravi");
+        when(orders.findByOrderNo("DL-0001")).thenReturn(Optional.of(o));
+
+        service.cancel("DL-0001");
+
+        assertEquals(Status.CANCELLED, o.getStatus());
+        verify(jms).send(eq("Id.order.closed"), any(MessageCreator.class));
+    }
+
+    @Test void cancelFromCreatedIsAllowedWithoutRider() {
+        var o = order();
+        when(orders.findByOrderNo("DL-0001")).thenReturn(Optional.of(o));
+
+        service.cancel("DL-0001");
+
+        assertEquals(Status.CANCELLED, o.getStatus());
+        verify(jms, never()).send(eq("Id.order.closed"), any(MessageCreator.class));
+    }
+
+    @Test void successfulServiceDeliverySavesProofAndClosesAssignment() {
+        var o = outForDelivery();
+        when(orders.findByOrderNo("DL-0001")).thenReturn(Optional.of(o));
+
+        service.deliver("DL-0001", new com.quickdrop.delivery.dto.DeliverRequest("4821", "Bob"));
+
+        assertEquals(Status.DELIVERED, o.getStatus());
+        verify(proofs).save(any(ProofOfDelivery.class));
+        verify(jms).send(eq("Id.order.closed"), any(MessageCreator.class));
+    }
+
+    @Test void wrongOtpThroughServiceCreatesNoProofOrCloseout() {
+        var o = outForDelivery();
+        when(orders.findByOrderNo("DL-0001")).thenReturn(Optional.of(o));
+
+        assertThrows(Errors.Conflict.class,
+                () -> service.deliver("DL-0001",
+                        new com.quickdrop.delivery.dto.DeliverRequest("0000", "Bob")));
+
+        assertTrue(o.getAttempts().isEmpty());
+        verify(proofs, never()).save(any(ProofOfDelivery.class));
+        verify(jms, never()).send(eq("Id.order.closed"), any(MessageCreator.class));
+    }
+
+    @Test void firstFailureServiceClosesRiderAndRequestsNextDayAssignment() {
+        var o = outForDelivery();
+        when(orders.findByOrderNo("DL-0001")).thenReturn(Optional.of(o));
+
+        service.fail("DL-0001", new com.quickdrop.delivery.dto.FailRequest("CUSTOMER_ABSENT"));
+
+        assertEquals(Status.CREATED, o.getStatus());
+        assertEquals(day.plusDays(1), o.getDeliveryWindow().date());
+        verify(jms).send(eq("Id.order.closed"), any(MessageCreator.class));
+        verify(jms).send(eq("Id.assignment.requested"), any(MessageCreator.class));
+    }
+
+    @Test void secondFailureServiceClosesAssignmentWithoutRequeue() {
+        var o = outForDelivery();
+        o.fail("CUSTOMER_ABSENT");
+        o.assign(2L, "Asha");
+        o.start();
+        when(orders.findByOrderNo("DL-0001")).thenReturn(Optional.of(o));
+
+        service.fail("DL-0001", new com.quickdrop.delivery.dto.FailRequest("CUSTOMER_ABSENT"));
+
+        assertEquals(Status.FAILED, o.getStatus());
+        verify(jms).send(eq("Id.order.closed"), any(MessageCreator.class));
+        verify(jms, never()).send(eq("Id.assignment.requested"), any(MessageCreator.class));
+    }
+
+    @Test void assignmentResultForNonCreatedOrderIsIgnored() {
+        var o = outForDelivery();
+        when(orders.findByOrderNo("DL-0001")).thenReturn(Optional.of(o));
+
+        handler.handle(result(Messages.Outcome.ASSIGNED));
+
+        assertEquals(Status.OUT_FOR_DELIVERY, o.getStatus());
+        assertEquals(1L, o.getRiderId());
+    }
+
+    @Test void cannotAssignAfterCancelledStatus() {
+        var o = order();
+        o.cancel();
+
+        assertThrows(Errors.Conflict.class, () -> o.assign(7L, "Ravi"));
+        assertEquals(Status.CANCELLED, o.getStatus());
     }
 }
