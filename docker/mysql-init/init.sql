@@ -6,3 +6,5 @@ GRANT ALL PRIVILEGES ON delivery.* TO 'delivery_user'@'%';
 CREATE DATABASE IF NOT EXISTS rider;
 CREATE USER IF NOT EXISTS 'rider_user'@'%' IDENTIFIED BY 'rider_pass';
 GRANT ALL PRIVILEGES ON rider.* TO 'rider_user'@'%';
+
+FLUSH PRIVILEGES;
