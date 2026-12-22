@@ -37,5 +37,6 @@ create table if not exists assignment (
 create table if not exists processed_message (
     message_id varchar(255) not null,
     processed_at datetime(6) not null,
+    rider_id bigint null,
     primary key (message_id)
 );

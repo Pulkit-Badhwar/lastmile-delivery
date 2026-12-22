@@ -15,12 +15,23 @@ public class ProcessedMessage {
 
     private Instant processedAt;
 
+    private Long riderId;
+
+    public Long getRiderId() {
+        return riderId;
+    }
+
+    public void setRiderId(Long riderId) {
+        this.riderId = riderId;
+    }
+
     public ProcessedMessage() {
     }
 
-    public ProcessedMessage(String messageId, Instant processedAt) {
+    public ProcessedMessage(String messageId, Instant processedAt, Long riderId) {
         this.messageId = messageId;
         this.processedAt = processedAt;
+        this.riderId = riderId;
     }
 
     public String getMessageId() {

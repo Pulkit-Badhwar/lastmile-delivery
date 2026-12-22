@@ -146,26 +146,21 @@ class AssignmentServiceTest {
 
     @Test
     void duplicateRequestReSendsTheRiderWithoutAssigningAgain() {
-        Instant then = Instant.EPOCH.plusSeconds(60);
         when(processedMessageRepository.findById("m-1"))
-                .thenReturn(Optional.of(new ProcessedMessage("m-1", then)));
-        when(assignmentRepository.findByOrderNo("DL-0001"))
-                .thenReturn(Optional.of(new Assignment(then, rider(7, "Asha"), "DL-0001")));
+                .thenReturn(Optional.of(new ProcessedMessage("m-1", Instant.EPOCH, 7L)));
+        when(riderRepository.findById(7L)).thenReturn(Optional.of(rider(7, "Asha")));
 
         AssignmentResult result = service.assign(request("2.0")).orElseThrow();
 
         assertThat(result.outcome()).isEqualTo(AssignmentOutcome.ASSIGNED);
         assertThat(result.riderId()).isEqualTo(7L);
-        verifyNoInteractions(riderRepository, entityManager);
-        verify(assignmentRepository, never()).save(any(Assignment.class));
+        verifyNoInteractions(assignmentRepository, entityManager);
     }
 
     @Test
-    void duplicateDoesNotReSendAnAssignmentFromAnEarlierRequest() {
+    void duplicateOfANoRiderRequestStaysNoRider() {
         when(processedMessageRepository.findById("m-1"))
-                .thenReturn(Optional.of(new ProcessedMessage("m-1", Instant.EPOCH.plusSeconds(60))));
-        when(assignmentRepository.findByOrderNo("DL-0001"))
-                .thenReturn(Optional.of(new Assignment(Instant.EPOCH, rider(7, "Asha"), "DL-0001")));
+                .thenReturn(Optional.of(new ProcessedMessage("m-1", Instant.EPOCH, null)));
 
         AssignmentResult result = service.assign(request("2.0")).orElseThrow();
 
