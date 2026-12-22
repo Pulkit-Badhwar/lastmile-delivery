@@ -71,8 +71,6 @@ class AssignmentServiceTest {
         return new OrderClosed("c-1", "DL-0001", 7L, CloseReason.DELIVERED);
     }
 
-    // ---- assignment requests ----
-
     @Test
     void assignsTheChosenRiderAndSavesANewAssignment() {
         Rider rider = rider(7, "Asha");
@@ -177,7 +175,7 @@ class AssignmentServiceTest {
     @Test
     void closingFreesTheAssignment() {
         Assignment assignment = new Assignment(Instant.EPOCH, rider(7, "Asha"), "DL-0001");
-        when(assignmentRepository.findByOrderNo("DL-0001")).thenReturn(Optional.of(assignment));
+        when(assignmentRepository.findForUpdate("DL-0001")).thenReturn(Optional.of(assignment));
 
         service.close(closeMessage());
 
@@ -198,7 +196,7 @@ class AssignmentServiceTest {
 
     @Test
     void closeForUnknownOrderChangesNothing() {
-        when(assignmentRepository.findByOrderNo("DL-0001")).thenReturn(Optional.empty());
+        when(assignmentRepository.findForUpdate("DL-0001")).thenReturn(Optional.empty());
 
         service.close(closeMessage());
 
@@ -210,7 +208,7 @@ class AssignmentServiceTest {
         Assignment assignment = new Assignment(Instant.EPOCH, rider(7, "Asha"), "DL-0001");
         Instant closedEarlier = Instant.EPOCH.plusSeconds(60);
         assignment.close(closedEarlier);
-        when(assignmentRepository.findByOrderNo("DL-0001")).thenReturn(Optional.of(assignment));
+        when(assignmentRepository.findForUpdate("DL-0001")).thenReturn(Optional.of(assignment));
 
         service.close(closeMessage());
 

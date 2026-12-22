@@ -41,7 +41,7 @@ class InboundMessageHandlerTest {
 
     @Test
     void failingMessageIsRedeliveredBeforeTheAttemptLimit() throws Exception {
-        when(raw.getIntProperty("JMSXDeliveryCount")).thenReturn(2);
+        when(raw.getIntProperty("JMSXDeliveryCount")).thenReturn(3);
 
         assertThatThrownBy(() -> handler.handle(raw, Queues.ASSIGNMENT_REQUESTED, AssignmentRequested.class, m -> {
         })).isInstanceOf(MessageConversionException.class);
@@ -51,7 +51,7 @@ class InboundMessageHandlerTest {
 
     @Test
     void failingMessageGoesToTheDeadLetterQueueOnTheThirdAttempt() throws Exception {
-        when(raw.getIntProperty("JMSXDeliveryCount")).thenReturn(3);
+        when(raw.getIntProperty("JMSXDeliveryCount")).thenReturn(4);
         when(raw.getText()).thenReturn("not json");
 
         handler.handle(raw, Queues.ASSIGNMENT_REQUESTED, AssignmentRequested.class, m -> {

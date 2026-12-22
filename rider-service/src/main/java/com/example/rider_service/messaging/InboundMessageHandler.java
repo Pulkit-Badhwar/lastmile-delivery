@@ -19,7 +19,7 @@ public class InboundMessageHandler {
 
     private static final Logger log = LoggerFactory.getLogger(InboundMessageHandler.class);
 
-    static final int MAX_ATTEMPTS = 3;
+    static final int MAX_ATTEMPTS = 4;
     private static final String DELIVERY_COUNT = "JMSXDeliveryCount";
 
     private final MessageConverter converter;
