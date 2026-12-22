@@ -18,14 +18,14 @@ public class Publisher {
     private final ObjectMapper mapper;
 
     public void assignmentRequested(DeliveryOrder o) {
-        send("Id.assignment.requested", "AssignmentRequested", new Messages.AssignmentRequested(
+        send("ld.assignment.requested", "AssignmentRequested", new Messages.AssignmentRequested(
                 UUID.randomUUID().toString(), o.getOrderNo(), o.getAddress().zone(),
                 o.getDeliveryWindow().date(), o.getDeliveryWindow().slot(), o.getWeightKg()));
         log.info("assignment.requested orderNo={}", o.getOrderNo());
     }
 
     public void orderClosed(DeliveryOrder o, Long riderId, String reason) {
-        send("Id.order.closed", "OrderClosed",
+        send("ld.order.closed", "OrderClosed",
                 new Messages.OrderClosed(UUID.randomUUID().toString(), o.getOrderNo(), riderId, reason));
     }
 

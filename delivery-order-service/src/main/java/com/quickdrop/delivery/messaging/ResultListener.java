@@ -17,7 +17,7 @@ public class ResultListener {
     private final ResultHandler handler;
     private final ObjectMapper mapper;
 
-    @JmsListener(destination = "Id.assignment.result")
+    @JmsListener(destination = "ld.assignment.result")
     public void onResult(TextMessage message) throws Exception {
         String requestId = message.getStringProperty("requestId");
         if (requestId != null) MDC.put("requestId", requestId);

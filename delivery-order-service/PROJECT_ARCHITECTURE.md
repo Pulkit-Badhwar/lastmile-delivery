@@ -303,7 +303,7 @@ The test profile uses an ephemeral in-memory database; data disappears when the 
 ### Spring transaction and messaging wiring
 
 - `OrderService` and `ResultHandler` are Spring `@Service` classes; their write methods run inside Spring database transactions.
-- `ResultListener` is registered by `@JmsListener` for `Id.assignment.result`.
+- `ResultListener` is registered by `@JmsListener` for `ld.assignment.result`.
 - `Publisher` uses Spring's `JmsTemplate` to send text messages.
 - `spring.jms.template.session.transacted: true` configures transacted JMS template sessions.
 - No XA/JTA or transactional outbox is configured. Therefore a database transaction and a JMS send are not guaranteed to commit or roll back as one atomic cross-system transaction. This is a reliability gap relative to the assignment's "same transaction" requirement; a transactional outbox or coordinated transaction would be needed to guarantee that.
@@ -406,7 +406,7 @@ delivery-order-service
   | save order
   | JMS AssignmentRequested
   v
-Id.assignment.requested
+ld.assignment.requested
   |
   v
 rider-service
@@ -415,7 +415,7 @@ rider-service
   | save assignment
   | JMS AssignmentResult
   v
-Id.assignment.result
+ld.assignment.result
   |
   v
 delivery-order-service
@@ -434,7 +434,7 @@ The delivery service listener processes the result and updates the order.
 
 ## 10. JMS queue contracts
 
-### `Id.assignment.requested`
+### `ld.assignment.requested`
 
 Logical type: `AssignmentRequested`
 
@@ -451,7 +451,7 @@ Logical type: `AssignmentRequested`
 
 Sent when an order is created or re-queued after the first failure.
 
-### `Id.assignment.result`
+### `ld.assignment.result`
 
 Logical type: `AssignmentResult`
 
@@ -472,7 +472,7 @@ Possible outcomes:
 
 `AssignmentResult` is consumed by [ResultListener.java](src/main/java/com/quickdrop/delivery/messaging/ResultListener.java).
 
-### `Id.order.closed`
+### `ld.order.closed`
 
 Logical type: `OrderClosed`
 
@@ -525,7 +525,7 @@ The JSON body carries business data. `_type` and `requestId` are broker message 
 
 #### `ResultListener.java`: incoming JMS message boundary
 
-Spring registers `onResult` as the consumer for `Id.assignment.result` because of `@JmsListener(destination = "Id.assignment.result")`.
+Spring registers `onResult` as the consumer for `ld.assignment.result` because of `@JmsListener(destination = "ld.assignment.result")`.
 
 For each broker delivery, it:
 
@@ -537,7 +537,7 @@ For each broker delivery, it:
 6. Rethrows the exception so the JMS listener container/broker can redeliver or ultimately dead-letter the message.
 7. Removes `requestId` from MDC in `finally`, including on failure, to avoid leaking it to work that reuses the same thread.
 
-Only the assignment-result queue is consumed by this delivery service. `Id.assignment.requested` and `Id.order.closed` are published for rider-service consumers.
+Only the assignment-result queue is consumed by this delivery service. `ld.assignment.requested` and `ld.order.closed` are published for rider-service consumers.
 
 #### `ResultHandler.java`: assignment result business logic
 
@@ -570,10 +570,10 @@ The actual redelivery/DLQ policy is configured on the Artemis container in `dock
 ```text
 1. Shop POSTs order with X-Request-Id: req-123
 2. OrderService saves order, then calls Publisher.assignmentRequested
-3. Publisher sends JSON to Id.assignment.requested
+3. Publisher sends JSON to ld.assignment.requested
       JMS properties: _type=AssignmentRequested, requestId=req-123
 4. Rider-service consumes and selects a rider (implemented in the separate service)
-5. Rider-service publishes AssignmentResult to Id.assignment.result
+5. Rider-service publishes AssignmentResult to ld.assignment.result
 6. ResultListener receives the text message and restores req-123 in MDC
 7. Jackson creates Messages.AssignmentResult
 8. ResultHandler deduplicates messageId and updates the order
@@ -703,7 +703,7 @@ The tests use:
 
 The unit tests do not start Spring and do not connect to either database or broker. The separate `test` profile is available for running the application against H2 without a manually created database.
 
-The suite includes an unknown-order assignment-result case and verifies that creating an order sends one JSON `AssignmentRequested` message to `Id.assignment.requested`. Reusing an idempotency key verifies no new save or JMS send occurs.
+The suite includes an unknown-order assignment-result case and verifies that creating an order sends one JSON `AssignmentRequested` message to `ld.assignment.requested`. Reusing an idempotency key verifies no new save or JMS send occurs.
 
 ## 17. Verification performed
 

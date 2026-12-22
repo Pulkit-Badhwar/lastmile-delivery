@@ -140,7 +140,7 @@ class DeliveryTest {
         verify(orders, times(1)).save(any(DeliveryOrder.class));
 
         var creator = ArgumentCaptor.forClass(MessageCreator.class);
-        verify(jms, times(1)).send(eq("Id.assignment.requested"), creator.capture());
+        verify(jms, times(1)).send(eq("ld.assignment.requested"), creator.capture());
 
         var session = mock(Session.class);
         var message = mock(TextMessage.class);
@@ -169,7 +169,7 @@ class DeliveryTest {
         service.cancel("DL-0001");
 
         assertEquals(Status.CANCELLED, o.getStatus());
-        verify(jms).send(eq("Id.order.closed"), any(MessageCreator.class));
+        verify(jms).send(eq("ld.order.closed"), any(MessageCreator.class));
     }
 
     @Test void cancelFromCreatedIsAllowedWithoutRider() {
@@ -179,7 +179,7 @@ class DeliveryTest {
         service.cancel("DL-0001");
 
         assertEquals(Status.CANCELLED, o.getStatus());
-        verify(jms, never()).send(eq("Id.order.closed"), any(MessageCreator.class));
+        verify(jms, never()).send(eq("ld.order.closed"), any(MessageCreator.class));
     }
 
     @Test void successfulServiceDeliverySavesProofAndClosesAssignment() {
@@ -190,7 +190,7 @@ class DeliveryTest {
 
         assertEquals(Status.DELIVERED, o.getStatus());
         verify(proofs).save(any(ProofOfDelivery.class));
-        verify(jms).send(eq("Id.order.closed"), any(MessageCreator.class));
+        verify(jms).send(eq("ld.order.closed"), any(MessageCreator.class));
     }
 
     @Test void wrongOtpThroughServiceCreatesNoProofOrCloseout() {
@@ -203,7 +203,7 @@ class DeliveryTest {
 
         assertTrue(o.getAttempts().isEmpty());
         verify(proofs, never()).save(any(ProofOfDelivery.class));
-        verify(jms, never()).send(eq("Id.order.closed"), any(MessageCreator.class));
+        verify(jms, never()).send(eq("ld.order.closed"), any(MessageCreator.class));
     }
 
     @Test void firstFailureServiceClosesRiderAndRequestsNextDayAssignment() {
@@ -214,8 +214,8 @@ class DeliveryTest {
 
         assertEquals(Status.CREATED, o.getStatus());
         assertEquals(day.plusDays(1), o.getDeliveryWindow().date());
-        verify(jms).send(eq("Id.order.closed"), any(MessageCreator.class));
-        verify(jms).send(eq("Id.assignment.requested"), any(MessageCreator.class));
+        verify(jms).send(eq("ld.order.closed"), any(MessageCreator.class));
+        verify(jms).send(eq("ld.assignment.requested"), any(MessageCreator.class));
     }
 
     @Test void secondFailureServiceClosesAssignmentWithoutRequeue() {
@@ -228,8 +228,8 @@ class DeliveryTest {
         service.fail("DL-0001", new com.quickdrop.delivery.dto.FailRequest("CUSTOMER_ABSENT"));
 
         assertEquals(Status.FAILED, o.getStatus());
-        verify(jms).send(eq("Id.order.closed"), any(MessageCreator.class));
-        verify(jms, never()).send(eq("Id.assignment.requested"), any(MessageCreator.class));
+        verify(jms).send(eq("ld.order.closed"), any(MessageCreator.class));
+        verify(jms, never()).send(eq("ld.assignment.requested"), any(MessageCreator.class));
     }
 
     @Test void assignmentResultForNonCreatedOrderIsIgnored() {
