@@ -19,7 +19,7 @@ public class RiderAvailability {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "rider_id")
+    @JoinColumn(name = "rider_id", nullable = false)
     private Rider rider;
 
     @Column(nullable = false)
