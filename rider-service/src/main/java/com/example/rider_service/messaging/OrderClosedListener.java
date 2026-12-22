@@ -7,6 +7,8 @@ import jakarta.jms.Message;
 import org.springframework.jms.annotation.JmsListener;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+
 @Component
 public class OrderClosedListener {
 
