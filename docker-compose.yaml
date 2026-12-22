@@ -13,6 +13,7 @@ services:
       ARTEMIS_USER: admin
       ARTEMIS_PASSWORD: admin
       JAVA_ARGS_APPEND: "-Dbrokerconfig.addressSettings.#.maxDeliveryAttempts=4"
+      EXTRA_ARGS: "--http-host 0.0.0.0 --relax-jolokia --nio" #needed on windows
     ports:
       - "8161:8161"
       - "61616:61616"

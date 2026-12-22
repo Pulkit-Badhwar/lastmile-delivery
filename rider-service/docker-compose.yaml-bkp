@@ -1,0 +1,18 @@
+services:
+  db:
+    image: mysql:latest
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d
+  artemis:
+    image: apache/artemis:latest
+    environment:
+      ARTEMIS_USER: artemis
+      ARTEMIS_PASSWORD: artemis
+      EXTRA_ARGS: "--http-host 0.0.0.0 --relax-jolokia --nio" #needed on windows
+    ports:
+      - "8161:8161"
+      - "61616:61616"
