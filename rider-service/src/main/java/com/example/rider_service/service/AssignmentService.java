@@ -12,7 +12,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -44,28 +46,39 @@ public class AssignmentService {
      */
     @Transactional
     public Optional<AssignmentResult> assign(AssignmentRequested request) {
-        if (isDuplicate(request.messageId())) {
-            return Optional.empty();
+        Optional<ProcessedMessage> earlier = processedMessageRepository.findById(request.messageId());
+        if (earlier.isPresent()) {
+            log.warn("message.duplicate messageId={}, re-sending its result", request.messageId());
+            // Only an assignment made by this request has the same timestamp.
+            Rider rider = assignmentRepository.findByOrderNo(request.orderNo())
+                    .filter(a -> a.getAssignedAt().equals(earlier.get().getProcessedAt()))
+                    .map(Assignment::getRider)
+                    .orElse(null);
+            return Optional.of(resultFor(request, rider));
         }
-        markProcessed(request.messageId());
+
+        // One timestamp for both rows, at the precision of datetime(6).
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        processedMessageRepository.save(new ProcessedMessage(request.messageId(), now));
+
+        assignmentRepository.findByOrderNo(request.orderNo())
+                .filter(a -> a.getStatus() == AssignmentStatus.ACTIVE)
+                .ifPresent(a -> a.close(now));
 
         Optional<Rider> chosen = RiderSelector.choose(findCandidates(request));
-        if (chosen.isEmpty()) {
-            log.warn("assignment.no_rider orderNo={}", request.orderNo());
-            return Optional.of(result(request.orderNo(), AssignmentOutcome.NO_RIDER, null, null));
-        }
+        chosen.ifPresentOrElse(
+                rider -> assignTo(rider, request.orderNo(), now),
+                () -> log.warn("assignment.no_rider orderNo={}", request.orderNo()));
+        return Optional.of(resultFor(request, chosen.orElse(null)));
+    }
 
-        Rider rider = chosen.get();
-        // Bumps the rider's @Version so that two concurrent assignments of the same rider conflict.
+    private void assignTo(Rider rider, String orderNo, Instant now) {
         entityManager.lock(rider, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
 
-        Instant now = Instant.now();
-        assignmentRepository.findByOrderNo(request.orderNo()).ifPresentOrElse(
+        assignmentRepository.findByOrderNo(orderNo).ifPresentOrElse(
                 existing -> existing.reassign(rider, now),
-                () -> assignmentRepository.save(new Assignment(now, rider, request.orderNo())));
-
-        log.info("assignment.made orderNo={} riderId={}", request.orderNo(), rider.getId());
-        return Optional.of(result(request.orderNo(), AssignmentOutcome.ASSIGNED, rider.getId(), rider.getName()));
+                () -> assignmentRepository.save(new Assignment(now, rider, orderNo)));
+        log.info("assignment.made orderNo={} riderId={}", orderNo, rider.getId());
     }
 
     @Transactional
@@ -75,18 +88,23 @@ public class AssignmentService {
         }
         markProcessed(message.messageId());
 
-        Optional<Assignment> found = assignmentRepository.findByOrderNo(message.orderNo());
+        Optional<Assignment> found = assignmentRepository.findForUpdate(message.orderNo());
         if (found.isEmpty()) {
-            log.warn("Order closed for unknown orderNo={}, ignoring", message.orderNo());
+            log.warn("assignment.ignored order closed for unknown orderNo={}", message.orderNo());
             return;
         }
         Assignment assignment = found.get();
         if (assignment.getStatus() == AssignmentStatus.CLOSED) {
-            log.warn("Assignment for orderNo={} is already closed, ignoring", message.orderNo());
+            log.warn("assignment.ignored orderNo={}, already closed", message.orderNo());
+            return;
+        }
+        if (!assignment.getRider().getId().equals(message.riderId())) {
+            log.warn("assignment.ignored orderNo={}, riderId mismatch",
+                    message.orderNo());
             return;
         }
         assignment.close(Instant.now());
-        log.info("Assignment closed orderNo={} riderId={} reason={}",
+        log.info("assignment.closed orderNo={} riderId={} reason={}",
                 message.orderNo(), message.riderId(), message.reason());
     }
 
@@ -111,7 +129,12 @@ public class AssignmentService {
         processedMessageRepository.save(new ProcessedMessage(messageId, Instant.now()));
     }
 
-    private AssignmentResult result(String orderNo, AssignmentOutcome outcome, Long riderId, String riderName) {
-        return new AssignmentResult(UUID.randomUUID().toString(), orderNo, outcome, riderId, riderName);
+    private AssignmentResult resultFor(AssignmentRequested request, Rider rider) {
+        String messageId = UUID.nameUUIDFromBytes(
+                ("result:" + request.messageId()).getBytes(StandardCharsets.UTF_8)).toString();
+        return rider == null
+                ? new AssignmentResult(messageId, request.orderNo(), AssignmentOutcome.NO_RIDER, null, null)
+                : new AssignmentResult(messageId, request.orderNo(), AssignmentOutcome.ASSIGNED,
+                rider.getId(), rider.getName());
     }
 }

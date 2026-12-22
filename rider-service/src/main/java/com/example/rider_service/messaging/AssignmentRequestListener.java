@@ -7,6 +7,7 @@ import jakarta.jms.JMSException;
 import jakarta.jms.Message;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jms.annotation.JmsListener;
 import org.springframework.stereotype.Component;
@@ -44,8 +45,8 @@ public class AssignmentRequestListener {
     private Optional<AssignmentResult> assignWithOneRetry(AssignmentRequested request) {
         try {
             return assignmentService.assign(request);
-        } catch (OptimisticLockingFailureException e) {
-            log.warn("Rider was assigned concurrently for orderNo={}, running the selection once more",
+        } catch (ConcurrencyFailureException e) {
+            log.warn("Concurrency conflict for orderNo={}, running the selection once more",
                     request.orderNo());
             return assignmentService.assign(request);
         }

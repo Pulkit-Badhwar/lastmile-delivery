@@ -13,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.math.BigDecimal;
@@ -76,5 +77,17 @@ class AssignmentRequestListenerTest {
 
         verify(assignmentService, times(2)).assign(request);
         verifyNoInteractions(publisher);
+    }
+
+    @Test
+    void deadlockAlsoRunsTheSelectionOnceMore() throws Exception {
+        when(assignmentService.assign(request))
+                .thenThrow(new CannotAcquireLockException("deadlock"))
+                .thenReturn(Optional.of(result));
+
+        listener.onMessage(raw);
+
+        verify(assignmentService, times(2)).assign(request);
+        verify(publisher).publish(result);
     }
 }
