@@ -49,26 +49,27 @@ public class AssignmentService {
         Optional<ProcessedMessage> earlier = processedMessageRepository.findById(request.messageId());
         if (earlier.isPresent()) {
             log.warn("message.duplicate messageId={}, re-sending its result", request.messageId());
-            // Only an assignment made by this request has the same timestamp.
-            Rider rider = assignmentRepository.findByOrderNo(request.orderNo())
-                    .filter(a -> a.getAssignedAt().equals(earlier.get().getProcessedAt()))
-                    .map(Assignment::getRider)
+            Rider rider = Optional.ofNullable(earlier.get().getRiderId())
+                    .flatMap(riderRepository::findById)
                     .orElse(null);
             return Optional.of(resultFor(request, rider));
         }
 
         // One timestamp for both rows, at the precision of datetime(6).
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        processedMessageRepository.save(new ProcessedMessage(request.messageId(), now));
+
 
         assignmentRepository.findByOrderNo(request.orderNo())
                 .filter(a -> a.getStatus() == AssignmentStatus.ACTIVE)
                 .ifPresent(a -> a.close(now));
 
         Optional<Rider> chosen = RiderSelector.choose(findCandidates(request));
+
         chosen.ifPresentOrElse(
                 rider -> assignTo(rider, request.orderNo(), now),
                 () -> log.warn("assignment.no_rider orderNo={}", request.orderNo()));
+        processedMessageRepository.save(new ProcessedMessage(
+                request.messageId(), now, chosen.map(Rider::getId).orElse(null)));
         return Optional.of(resultFor(request, chosen.orElse(null)));
     }
 
@@ -126,7 +127,7 @@ public class AssignmentService {
     }
 
     private void markProcessed(String messageId) {
-        processedMessageRepository.save(new ProcessedMessage(messageId, Instant.now()));
+        processedMessageRepository.save(new ProcessedMessage(messageId, Instant.now(), null));
     }
 
     private AssignmentResult resultFor(AssignmentRequested request, Rider rider) {

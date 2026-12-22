@@ -50,7 +50,7 @@ class InboundMessageHandlerTest {
     }
 
     @Test
-    void failingMessageGoesToTheDeadLetterQueueOnTheThirdAttempt() throws Exception {
+    void failingMessageGoesToTheDeadLetterQueueOnTheFourthAttempt() throws Exception {
         when(raw.getIntProperty("JMSXDeliveryCount")).thenReturn(4);
         when(raw.getText()).thenReturn("not json");
 
