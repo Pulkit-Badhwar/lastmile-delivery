@@ -2,3 +2,6 @@
 build/
 .idea/
 *.iml
+/bin/
+/out/
+/.ai/mcp/mcp.json

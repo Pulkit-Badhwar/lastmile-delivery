@@ -2,6 +2,7 @@ package com.quickdrop.delivery;
 
 import com.quickdrop.delivery.dto.AddressRequest;
 import com.quickdrop.delivery.dto.CreateOrderRequest;
+import com.quickdrop.delivery.dto.DeliverRequest;
 import com.quickdrop.delivery.dto.DeliveryWindowRequest;
 import com.quickdrop.delivery.common.Errors;
 import com.quickdrop.delivery.messaging.Messages;
@@ -17,6 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.jms.Session;
 import jakarta.jms.TextMessage;
+import jakarta.validation.Validation;
 import static com.quickdrop.delivery.order.DeliveryOrder.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.jms.core.JmsTemplate;
@@ -136,7 +138,9 @@ class DeliveryTest {
         var request = new CreateOrderRequest(BigDecimal.ONE,
                 new AddressRequest("Bob", "9876500002", "5 Marine Dr", "411001"),
                 new DeliveryWindowRequest(day, Slot.MORNING));
-        assertEquals("DL-0001", service.create(request, null).orderNo());
+        var response = service.create(request, null);
+        assertEquals("DL-0001", response.orderNo());
+        assertTrue(response.otp().matches("\\d{4}"));
         verify(orders, times(1)).save(any(DeliveryOrder.class));
 
         var creator = ArgumentCaptor.forClass(MessageCreator.class);
@@ -153,12 +157,26 @@ class DeliveryTest {
         verify(message).setStringProperty("_type", "AssignmentRequested");
     }
 
-    @Test void sameKeySendsNothingNew() {
+    @Test void sameKeyDoesNotRevealOtpOrRepublish() {
         var o = order();
         when(orders.findByIdempotencyKey("k")).thenReturn(Optional.of(o));
-        service.create(null, "k");
+        var response = service.create(null, "k");
+        assertEquals(o.getOrderNo(), response.orderNo());
+        assertNull(response.otp());
         verifyNoInteractions(jms);
         verify(orders, never()).save(any());
+    }
+
+    @Test void deliveryOtpMustBeFourDigits() {
+        var factory = Validation.buildDefaultValidatorFactory();
+        try {
+            var validator = factory.getValidator();
+            assertFalse(validator.validate(new DeliverRequest("123", "Bob")).isEmpty());
+            assertFalse(validator.validate(new DeliverRequest("12a4", "Bob")).isEmpty());
+            assertTrue(validator.validate(new DeliverRequest("4821", "Bob")).isEmpty());
+        } finally {
+            factory.close();
+        }
     }
 
     @Test void cancelFromAssignedIsAllowedAndClosesAssignment() {

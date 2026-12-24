@@ -35,7 +35,10 @@ public class OrderService {
     public CreatedOrderResponse create(CreateOrderRequest r, String key) {
         if (key != null) {
             var existing = orders.findByIdempotencyKey(key);
-            if (existing.isPresent()) return created(existing.get());
+            if (existing.isPresent()) {
+                var order = existing.get();
+                return new CreatedOrderResponse(order.getOrderNo(), order.getStatus(), null);
+            }
         }
         var a = r.address();
         var order = new DeliveryOrder(r.weightKg(),
