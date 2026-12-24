@@ -20,11 +20,11 @@ public class Rider {
     @Column(length = 3, nullable = false)
     private String zone;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     @Enumerated(EnumType.STRING)
     private VehicleType vehicleType;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     @Enumerated(EnumType.STRING)
     private Status status = Status.ACTIVE;
 

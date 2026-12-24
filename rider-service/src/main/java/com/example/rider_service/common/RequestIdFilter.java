@@ -22,6 +22,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
         if (requestId == null || requestId.isBlank()) {
             requestId = UUID.randomUUID().toString();
         }
+        response.setHeader(RequestId.HEADER, requestId);
         MDC.put(RequestId.MDC_KEY, requestId);
         try {
             chain.doFilter(request, response);

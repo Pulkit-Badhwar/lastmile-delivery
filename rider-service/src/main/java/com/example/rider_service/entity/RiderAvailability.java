@@ -26,7 +26,7 @@ public class RiderAvailability {
     private LocalDate date;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     private Slot slot;
 
     public RiderAvailability() {

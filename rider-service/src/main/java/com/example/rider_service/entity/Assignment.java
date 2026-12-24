@@ -25,7 +25,7 @@ public class Assignment {
     private Rider rider;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     private AssignmentStatus status = AssignmentStatus.ACTIVE;
 
     @Column(nullable = false)

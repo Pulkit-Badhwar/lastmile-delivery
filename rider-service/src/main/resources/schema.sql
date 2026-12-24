@@ -4,8 +4,8 @@ create table if not exists rider (
     name varchar(255) not null,
     phone varchar(10) not null,
     zone varchar(3) not null,
-    vehicle_type enum ('BIKE', 'SCOOTER', 'VAN') not null,
-    status enum ('ACTIVE', 'OFFLINE') not null,
+    vehicle_type varchar(20) not null,
+    status varchar(20) not null,
     max_active_orders int not null,
     primary key (id),
     constraint uk_rider_phone unique (phone)
@@ -15,7 +15,7 @@ create table if not exists rider_availability (
     id bigint not null auto_increment,
     rider_id bigint not null,
     date date not null,
-    slot enum ('MORNING', 'AFTERNOON', 'EVENING') not null,
+    slot varchar(20) not null,
     primary key (id),
     constraint unique_rider_id_date_slot unique (rider_id, date, slot),
     constraint fk_rider_availability_rider foreign key (rider_id) references rider (id)
@@ -25,7 +25,7 @@ create table if not exists assignment (
     id bigint not null auto_increment,
     order_no varchar(255) not null,
     rider_id bigint not null,
-    status enum ('ACTIVE', 'CLOSED') not null,
+    status varchar(20) not null,
     assigned_at datetime(6) not null,
     closed_at datetime(6) null,
     primary key (id),
