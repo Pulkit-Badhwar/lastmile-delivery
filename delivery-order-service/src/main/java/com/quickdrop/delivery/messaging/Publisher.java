@@ -6,42 +6,41 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
-import org.springframework.jms.core.JmsTemplate;
 import org.springframework.stereotype.Component;
+import com.quickdrop.delivery.repo.OutboxMessageRepository;
+
+import java.time.Instant;
 import java.util.UUID;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class Publisher {
-    private final JmsTemplate jms;
+    private final OutboxMessageRepository outbox;
     private final ObjectMapper mapper;
 
     public void assignmentRequested(DeliveryOrder o) {
-        send("ld.assignment.requested", "AssignmentRequested", new Messages.AssignmentRequested(
-                UUID.randomUUID().toString(), o.getOrderNo(), o.getAddress().zone(),
+        String messageId = UUID.randomUUID().toString();
+        enqueue("ld.assignment.requested", "AssignmentRequested", messageId, new Messages.AssignmentRequested(
+                messageId, o.getOrderNo(), o.getAddress().zone(),
                 o.getDeliveryWindow().date(), o.getDeliveryWindow().slot(), o.getWeightKg()));
         log.info("assignment.requested orderNo={}", o.getOrderNo());
     }
 
     public void orderClosed(DeliveryOrder o, Long riderId, String reason) {
-        send("ld.order.closed", "OrderClosed",
-                new Messages.OrderClosed(UUID.randomUUID().toString(), o.getOrderNo(), riderId, reason));
+        String messageId = UUID.randomUUID().toString();
+        enqueue("ld.order.closed", "OrderClosed", messageId,
+                new Messages.OrderClosed(messageId, o.getOrderNo(), riderId, reason));
     }
 
-    private void send(String queue, String type, Object payload) {
+    private void enqueue(String destination, String typeId, String messageId, Object payload) {
         String json;
         try {
             json = mapper.writeValueAsString(payload);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
-        String requestId = MDC.get("requestId");
-        jms.send(queue, session -> {
-            var message = session.createTextMessage(json);
-            message.setStringProperty("_type", type);
-            message.setStringProperty("requestId", requestId);
-            return message;
-        });
+        outbox.save(new OutboxMessage(messageId, destination, typeId, json,
+                MDC.get("requestId"), Instant.now()));
     }
 }

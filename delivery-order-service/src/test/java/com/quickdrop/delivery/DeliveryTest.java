@@ -6,23 +6,21 @@ import com.quickdrop.delivery.dto.DeliverRequest;
 import com.quickdrop.delivery.dto.DeliveryWindowRequest;
 import com.quickdrop.delivery.common.Errors;
 import com.quickdrop.delivery.messaging.Messages;
+import com.quickdrop.delivery.messaging.OutboxMessage;
 import com.quickdrop.delivery.repo.ProcessedMessageRepository;
 import com.quickdrop.delivery.messaging.Publisher;
 import com.quickdrop.delivery.messaging.ProcessedMessage;
 import com.quickdrop.delivery.service.OrderService;
 import com.quickdrop.delivery.service.ResultHandler;
 import com.quickdrop.delivery.repo.OrderRepository;
+import com.quickdrop.delivery.repo.OutboxMessageRepository;
 import com.quickdrop.delivery.repo.ProofRepository;
 import com.quickdrop.delivery.order.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import jakarta.jms.Session;
-import jakarta.jms.TextMessage;
 import jakarta.validation.Validation;
 import static com.quickdrop.delivery.order.DeliveryOrder.*;
 import org.junit.jupiter.api.Test;
-import org.springframework.jms.core.JmsTemplate;
-import org.springframework.jms.core.MessageCreator;
 import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -36,8 +34,9 @@ class DeliveryTest {
     private final LocalDate day = LocalDate.now().plusDays(1);
     private final OrderRepository orders = mock(OrderRepository.class);
     private final ProcessedMessageRepository processed = mock(ProcessedMessageRepository.class);
-    private final JmsTemplate jms = mock(JmsTemplate.class);
-    private final Publisher publisher = new Publisher(jms, new ObjectMapper().registerModule(new JavaTimeModule()));
+    private final OutboxMessageRepository outbox = mock(OutboxMessageRepository.class);
+    private final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    private final Publisher publisher = new Publisher(outbox, mapper);
     private final ProofRepository proofs = mock(ProofRepository.class);
     private final OrderService service = new OrderService(orders, proofs, publisher);
     private final ResultHandler handler = new ResultHandler(orders, processed);
@@ -130,7 +129,7 @@ class DeliveryTest {
         verify(orders, never()).save(any(DeliveryOrder.class));
     }
 
-    @Test void createSavesAndPublishesAssignmentRequest() throws Exception {
+    @Test void createSavesAndEnqueuesAssignmentRequest() throws Exception {
         when(orders.save(any())).thenAnswer(i -> {
             ReflectionTestUtils.setField((DeliveryOrder) i.getArgument(0), "id", 1L);
             return i.getArgument(0);
@@ -143,18 +142,13 @@ class DeliveryTest {
         assertTrue(response.otp().matches("\\d{4}"));
         verify(orders, times(1)).save(any(DeliveryOrder.class));
 
-        var creator = ArgumentCaptor.forClass(MessageCreator.class);
-        verify(jms, times(1)).send(eq("ld.assignment.requested"), creator.capture());
-
-        var session = mock(Session.class);
-        var message = mock(TextMessage.class);
-        when(session.createTextMessage(anyString())).thenReturn(message);
-        creator.getValue().createMessage(session);
-
-        var json = ArgumentCaptor.forClass(String.class);
-        verify(session).createTextMessage(json.capture());
-        assertTrue(json.getValue().contains("\"orderNo\":\"DL-0001\""));
-        verify(message).setStringProperty("_type", "AssignmentRequested");
+        var eventCaptor = ArgumentCaptor.forClass(OutboxMessage.class);
+        verify(outbox, times(1)).save(eventCaptor.capture());
+        var event = eventCaptor.getValue();
+        assertEquals("ld.assignment.requested", event.getDestination());
+        assertEquals("AssignmentRequested", event.getTypeId());
+        assertEquals("DL-0001", mapper.readValue(event.getPayload(),
+                Messages.AssignmentRequested.class).orderNo());
     }
 
     @Test void sameKeyDoesNotRevealOtpOrRepublish() {
@@ -163,7 +157,7 @@ class DeliveryTest {
         var response = service.create(null, "k");
         assertEquals(o.getOrderNo(), response.orderNo());
         assertNull(response.otp());
-        verifyNoInteractions(jms);
+        verifyNoInteractions(outbox);
         verify(orders, never()).save(any());
     }
 
@@ -187,7 +181,7 @@ class DeliveryTest {
         service.cancel("DL-0001");
 
         assertEquals(Status.CANCELLED, o.getStatus());
-        verify(jms).send(eq("ld.order.closed"), any(MessageCreator.class));
+        verify(outbox).save(argThat(event -> "ld.order.closed".equals(event.getDestination())));
     }
 
     @Test void cancelFromCreatedIsAllowedWithoutRider() {
@@ -197,7 +191,7 @@ class DeliveryTest {
         service.cancel("DL-0001");
 
         assertEquals(Status.CANCELLED, o.getStatus());
-        verify(jms, never()).send(eq("ld.order.closed"), any(MessageCreator.class));
+        verifyNoInteractions(outbox);
     }
 
     @Test void successfulServiceDeliverySavesProofAndClosesAssignment() {
@@ -208,7 +202,7 @@ class DeliveryTest {
 
         assertEquals(Status.DELIVERED, o.getStatus());
         verify(proofs).save(any(ProofOfDelivery.class));
-        verify(jms).send(eq("ld.order.closed"), any(MessageCreator.class));
+        verify(outbox).save(argThat(event -> "ld.order.closed".equals(event.getDestination())));
     }
 
     @Test void wrongOtpThroughServiceCreatesNoProofOrCloseout() {
@@ -221,7 +215,7 @@ class DeliveryTest {
 
         assertTrue(o.getAttempts().isEmpty());
         verify(proofs, never()).save(any(ProofOfDelivery.class));
-        verify(jms, never()).send(eq("ld.order.closed"), any(MessageCreator.class));
+        verifyNoInteractions(outbox);
     }
 
     @Test void firstFailureServiceClosesRiderAndRequestsNextDayAssignment() {
@@ -232,8 +226,9 @@ class DeliveryTest {
 
         assertEquals(Status.CREATED, o.getStatus());
         assertEquals(day.plusDays(1), o.getDeliveryWindow().date());
-        verify(jms).send(eq("ld.order.closed"), any(MessageCreator.class));
-        verify(jms).send(eq("ld.assignment.requested"), any(MessageCreator.class));
+        verify(outbox, times(2)).save(any(OutboxMessage.class));
+        verify(outbox).save(argThat(event -> "ld.order.closed".equals(event.getDestination())));
+        verify(outbox).save(argThat(event -> "ld.assignment.requested".equals(event.getDestination())));
     }
 
     @Test void secondFailureServiceClosesAssignmentWithoutRequeue() {
@@ -246,8 +241,9 @@ class DeliveryTest {
         service.fail("DL-0001", new com.quickdrop.delivery.dto.FailRequest("CUSTOMER_ABSENT"));
 
         assertEquals(Status.FAILED, o.getStatus());
-        verify(jms).send(eq("ld.order.closed"), any(MessageCreator.class));
-        verify(jms, never()).send(eq("ld.assignment.requested"), any(MessageCreator.class));
+        verify(outbox).save(argThat(event -> "ld.order.closed".equals(event.getDestination())));
+        verify(outbox, never()).save(argThat(event ->
+                "ld.assignment.requested".equals(event.getDestination())));
     }
 
     @Test void assignmentResultForNonCreatedOrderIsIgnored() {

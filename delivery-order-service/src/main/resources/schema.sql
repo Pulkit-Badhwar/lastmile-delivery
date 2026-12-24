@@ -33,3 +33,13 @@ CREATE TABLE IF NOT EXISTS processed_message (
   message_id VARCHAR(100) PRIMARY KEY,
   processed_at TIMESTAMP(6) NOT NULL
 );
+CREATE TABLE IF NOT EXISTS outbox_message (
+  message_id VARCHAR(36) PRIMARY KEY,
+  destination VARCHAR(100) NOT NULL,
+  type_id VARCHAR(100) NOT NULL,
+  payload VARCHAR(4000) NOT NULL,
+  request_id VARCHAR(255),
+  created_at TIMESTAMP(6) NOT NULL,
+  published_at TIMESTAMP(6),
+  INDEX idx_outbox_pending (published_at, created_at)
+);

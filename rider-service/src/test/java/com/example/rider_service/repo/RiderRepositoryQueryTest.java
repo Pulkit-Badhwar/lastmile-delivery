@@ -8,6 +8,7 @@ import com.example.rider_service.entity.Slot;
 import com.example.rider_service.entity.Status;
 import com.example.rider_service.entity.VehicleType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 
 import com.example.rider_service.entity.ProcessedMessage;
 import jakarta.persistence.EntityManager;
@@ -28,6 +29,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@Tag("integration")
 class RiderRepositoryQueryTest {
 
     private static final LocalDate DATE = LocalDate.of(2026, 12, 22);
