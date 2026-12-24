@@ -7,5 +7,5 @@ import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 
 public record DeliveryWindowRequest(
-        @NotNull @Future @Schema(example = "2026-12-22") LocalDate date,
-        @NotNull DeliveryOrder.Slot slot) {}
+        @NotNull @Future @Schema(example = "2099-12-22") LocalDate date,
+        @NotNull @Schema(example = "MORNING") DeliveryOrder.Slot slot) {}

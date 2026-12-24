@@ -31,6 +31,24 @@ public class OrderController {
     private final OrderService service;
 
     @Operation(summary = "Create an order")
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            content = @Content(mediaType = "application/json", examples = @ExampleObject(
+                    name = "Create order",
+                    value = """
+                            {
+                              "weightKg": 2.0,
+                              "address": {
+                                "name": "Bob",
+                                "phone": "9876500002",
+                                "line1": "5 Marine Dr",
+                                "pincode": "411001"
+                              },
+                              "window": {
+                                "date": "2099-12-22",
+                                "slot": "MORNING"
+                              }
+                            }
+                            """)))
     @ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
