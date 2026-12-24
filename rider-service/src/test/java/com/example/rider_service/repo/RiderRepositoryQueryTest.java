@@ -8,10 +8,16 @@ import com.example.rider_service.entity.Slot;
 import com.example.rider_service.entity.Status;
 import com.example.rider_service.entity.VehicleType;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.annotation.Transactional;
+
+import com.example.rider_service.entity.ProcessedMessage;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.PersistenceConfiguration;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -22,26 +28,61 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The qualification rules live in the JPQL query, so they are proven against the H2 test database
- * (each test rolls back). This is the only place that needs Spring.
- */
-@SpringBootTest
-@ActiveProfiles("test")
-@Transactional
 class RiderRepositoryQueryTest {
 
     private static final LocalDate DATE = LocalDate.of(2026, 12, 22);
     private static final Set<VehicleType> ANY_VEHICLE = EnumSet.allOf(VehicleType.class);
 
-    @Autowired
-    RiderRepository riderRepository;
-    @Autowired
-    RiderAvailabilityRepository availabilityRepository;
-    @Autowired
-    AssignmentRepository assignmentRepository;
+    private static EntityManagerFactory factory;
+
+    private EntityManager entityManager;
+    private RiderRepository riderRepository;
+    private RiderAvailabilityRepository availabilityRepository;
+    private AssignmentRepository assignmentRepository;
 
     private int phoneSequence = 0;
+
+    @BeforeAll
+    static void createSchema() {
+        factory = new PersistenceConfiguration("query-test")
+                .managedClass(Rider.class)
+                .managedClass(RiderAvailability.class)
+                .managedClass(Assignment.class)
+                .managedClass(ProcessedMessage.class)
+                .property(PersistenceConfiguration.JDBC_URL,
+                        "jdbc:h2:mem:queryTest;MODE=MySQL;DB_CLOSE_DELAY=-1;"
+                                + "INIT=RUNSCRIPT FROM 'classpath:schema.sql'")
+                .property(PersistenceConfiguration.JDBC_USER, "sa")
+                .property(PersistenceConfiguration.JDBC_PASSWORD, "")
+                .property("hibernate.physical_naming_strategy",
+                        "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy")
+                .property("hibernate.hbm2ddl.auto", "validate")
+                .createEntityManagerFactory();
+    }
+
+    @AfterAll
+    static void closeFactory() {
+        if (factory != null) {
+            factory.close();
+        }
+    }
+
+    @BeforeEach
+    void beginTransaction() {
+        entityManager = factory.createEntityManager();
+        entityManager.getTransaction().begin();
+
+        JpaRepositoryFactory repositories = new JpaRepositoryFactory(entityManager);
+        riderRepository = repositories.getRepository(RiderRepository.class);
+        availabilityRepository = repositories.getRepository(RiderAvailabilityRepository.class);
+        assignmentRepository = repositories.getRepository(AssignmentRepository.class);
+    }
+
+    @AfterEach
+    void rollBack() {
+        entityManager.getTransaction().rollback();
+        entityManager.close();
+    }
 
     private Rider rider(String zone, VehicleType vehicleType) {
         String phone = String.format("98765%05d", ++phoneSequence);
